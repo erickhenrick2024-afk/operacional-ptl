@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>CRM Operacional Completo</title>
+<style>
+body { font-family: Arial; margin:0; background:#eef1f5; }
+header { background:#111827; color:#fff; padding:15px; text-align:center; }
+.top { padding:10px; background:#fff; display:flex; flex-wrap:wrap; gap:5px; }
+input, select, button { padding:8px; }
+.tabs { display:flex; gap:10px; padding:10px; }
+.tab { background:#fff; padding:10px; border-radius:8px; cursor:pointer; }
+.active { background:#dbeafe; }
+.container { display:grid; grid-template-columns: 1fr 1fr; gap:15px; padding:15px; }
+.box { background:#fff; padding:10px; border-radius:10px; }
+table { width:100%; border-collapse: collapse; }
+th,td { border:1px solid #ddd; padding:6px; text-align:center; }
+</style>
+</head>
+<body>
+
+<header><h2>🚛 CRM Operacional Completo</h2></header>
+
+<div class="top">
+  <input id="nome" placeholder="Motorista">
+  <input id="tel" placeholder="Número">
+  <input id="veiculo" placeholder="Veículo">
+  <input id="estado" placeholder="Estado">
+  <input id="rota" placeholder="Rotas">
+  <button onclick="addMotorista()">Adicionar Motorista</button>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="setFiltro('Todos', this)">Todos</div>
+  <div class="tab" onclick="setFiltro('Disponível', this)">Disponíveis (<span id="cDisp">0</span>)</div>
+  <div class="tab" onclick="setFiltro('Em rota', this)">Em rota (<span id="cRota">0</span>)</div>
+  <div class="tab" onclick="setFiltro('Concluído', this)">Concluídos (<span id="cConc">0</span>)</div>
+</div>
+
+<div class="container">
+
+<div class="box">
+  <h3>Motoristas</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Nome</th>
+        <th>Número</th>
+        <th>Veículo</th>
+        <th>Estado</th>
+        <th>Rotas</th>
+        <th>Status</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody id="motoristas"></tbody>
+  </table>
+</div>
+
+<div class="box">
+  <h3>Fretes</h3>
+  <input id="origem" placeholder="Origem">
+  <input id="destino" placeholder="Destino">
+  <button onclick="addFrete()">Adicionar Frete</button>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Rota</th>
+        <th>Responsável</th>
+      </tr>
+    </thead>
+    <tbody id="fretes"></tbody>
+  </table>
+</div>
+
+</div>
+
+<script>
+let motoristas = JSON.parse(localStorage.getItem('m')) || [];
+let fretes = JSON.parse(localStorage.getItem('f')) || [];
+let filtro = 'Todos';
+
+function save(){
+  localStorage.setItem('m', JSON.stringify(motoristas));
+  localStorage.setItem('f', JSON.stringify(fretes));
+}
+
+function setFiltro(f, el){
+  filtro = f;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+function render(){
+  let mBody = document.getElementById('motoristas');
+  mBody.innerHTML='';
+
+  let disp=0, rota=0, conc=0;
+
+  motoristas.forEach((m,i)=>{
+    if(m.status==='Disponível') disp++;
+    if(m.status==='Em rota') rota++;
+    if(m.status==='Concluído') conc++;
+
+    if(filtro==='Todos' || m.status===filtro){
+      let r = mBody.insertRow();
+      r.insertCell(0).innerText = m.nome;
+      r.insertCell(1).innerText = m.tel;
+      r.insertCell(2).innerText = m.veiculo;
+      r.insertCell(3).innerText = m.estado;
+      r.insertCell(4).innerText = m.rota;
+      r.insertCell(5).innerHTML = `
+        <select onchange="setStatus(${i}, this.value)">
+          <option ${m.status==='Disponível'?'selected':''}>Disponível</option>
+          <option ${m.status==='Em rota'?'selected':''}>Em rota</option>
+          <option ${m.status==='Concluído'?'selected':''}>Concluído</option>
+        </select>
+      `;
+      r.insertCell(6).innerHTML = `<button onclick="delMotorista(${i})">X</button>`;
+    }
+  });
+
+  document.getElementById('cDisp').innerText = disp;
+  document.getElementById('cRota').innerText = rota;
+  document.getElementById('cConc').innerText = conc;
+
+  let fBody = document.getElementById('fretes');
+  fBody.innerHTML='';
+
+  fretes.forEach((f,i)=>{
+    let r = fBody.insertRow();
+
+    let select = `<select onchange="vincular(${i}, this.value)">
+      <option value=''>Selecionar</option>
+      ${motoristas.map((m,idx)=>`<option value='${idx}' ${f.motorista==idx?'selected':''}>${m.nome}</option>`).join('')}
+    </select>`;
+
+    r.insertCell(0).innerText = f.origem + ' → ' + f.destino;
+    r.insertCell(1).innerHTML = select;
+  });
+}
+
+function addMotorista(){
+  motoristas.push({
+    nome: nome.value,
+    tel: tel.value,
+    veiculo: veiculo.value,
+    estado: estado.value,
+    rota: rota.value,
+    status: 'Disponível'
+  });
+  save(); render();
+}
+
+function setStatus(i,s){ motoristas[i].status=s; save(); render(); }
+function delMotorista(i){ motoristas.splice(i,1); save(); render(); }
+
+function addFrete(){
+  fretes.push({ origem: origem.value, destino: destino.value, motorista:'' });
+  save(); render();
+}
+
+function vincular(i,mIndex){
+  fretes[i].motorista = mIndex;
+  motoristas[mIndex].status = 'Em rota';
+  save(); render();
+}
+
+render();
+</script>
+
+</body>
+</html>
